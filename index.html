@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Christmas Tree 3D</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; overflow: hidden;
+      font-family: system-ui, -apple-system, sans-serif; color: #f8fafc;
+      background: radial-gradient(circle at 50% 40%, #16223d 0%, #090f1d 58%, #03060c 100%);
+      display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .top-bar {
+      display: flex; flex-wrap: wrap; gap: 8px; justify-content: center;
+      padding: 16px 12px; z-index: 4;
+    }
+    button, label.btn {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #e2e8f0; padding: 8px 16px; border-radius: 999px;
+      cursor: pointer; font-size: 13px;
+    }
+    button.active { border-color: #fde047; color: #fef08a; }
+    input[type="file"] { display: none; }
+    canvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; }
+    .hud {
+      position: relative; z-index: 4; padding: 14px 16px 22px;
+      display: flex; flex-direction: column; align-items: center; gap: 10px;
+    }
+    .letter-pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 10px 22px; border-radius: 999px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(254, 243, 199, 0.48);
+      color: #fef3c7;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 17px; font-weight: 600; letter-spacing: 0.3px;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      cursor: pointer;
+    }
+    .letter-pill:hover {
+      background: rgba(30, 41, 59, 0.88);
+      border-color: #fde047;
+    }
+    .status { font-size: 14px; font-weight: 600; letter-spacing: 0.8px; }
+    .controls { display: flex; align-items: center; gap: 12px; width: min(460px, 90vw); }
+    input[type="range"] { flex: 1; accent-color: #fde047; cursor: pointer; }
+
+    /* Hộp thư phong cách kính mờ */
+    .modal {
+      position: fixed; inset: 0;
+      background: rgba(3, 6, 12, 0.72);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      display: none; place-items: center; z-index: 20; padding: 20px;
+    }
+    .modal.open { display: grid; }
+    .box {
+      position: relative;
+      max-width: 420px; width: 100%;
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 26px;
+      padding: 36px 28px 32px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
+    }
+    .close-x {
+      position: absolute; top: 14px; right: 14px;
+      width: 36px; height: 36px; padding: 0;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #f8fafc; font-size: 20px; line-height: 1;
+      display: grid; place-items: center;
+      cursor: pointer;
+    }
+    .close-x:hover { background: rgba(255, 255, 255, 0.18); }
+    .box h3 {
+      margin: 0 0 18px;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 26px;
+      color: #fef3c7;
+      text-align: center;
+      letter-spacing: 0.3px;
+    }
+    .box p {
+      margin: 0;
+      font-size: 16.5px;
+      line-height: 1.72;
+      color: #f1f5f9;
+      text-align: left;
+    }
+  </style>
+</head>
+<body>
+  <div class="top-bar">
+    <button id="btnPlay" class="active">Tự chạy</button>
+    <button id="btnReplay">Phát lại</button>
+    <button id="btnColor">Đổi màu</button>
+    <button id="btnMusic">Nhạc nền</button>
+    <label class="btn">Chọn nhạc<input id="audioInput" type="file" accept="audio/*" /></label>
+    <label class="btn">Gắn ảnh<input id="fileInput" type="file" accept="image/*" /></label>
+    <button id="btnLetter">Thư</button>
+  </div>
+
+  <canvas id="scene"></canvas>
+
+  <div class="hud">
+    <button class="letter-pill" id="btnLetterCenter">Thư Noel Việt Nam 💌</button>
+    <div class="status" id="status">Noel Xanh · 0%</div>
+    <div class="controls">
+      <button id="prev">‹</button>
+      <input id="slider" type="range" min="0" max="100" step="0.5" value="0" />
+      <button id="next">›</button>
+    </div>
+  </div>
+
+  <div class="modal" id="modal">
+    <div class="box">
+      <button class="close-x" id="closeModal" aria-label="Đóng">×</button>
+      <h3>Thư Noel Việt Nam 💌</h3>
+      <p>Gửi bạn một lá thư nhỏ giữa mùa đèn Noel: mong mọi áp lực năm nay đều nhẹ như bông tuyết gòn, mong những điều tốt đẹp tìm đến bạn như xe Grab giờ cao điểm – dù hơi trễ nhưng chắc chắn sẽ tới. Giáng Sinh vui vẻ, bạn nhé!</p>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("scene");
+    const ctx = canvas.getContext("2d");
+    const slider = document.getElementById("slider");
+    const statusEl = document.getElementById("status");
+
+    const themes = [
+      { name: "Noel Xanh", pine: ["11,61,36", "20,83,45", "30,122,70", "52,211,153", "134,239,172"], glow: "253,224,71", orbs: ["254,240,138", "251,113,133", "244,114,182", "56,189,248"] },
+      { name: "Đêm Vàng", pine: ["69,26,3", "120,53,15", "180,83,9", "245,158,11", "254,240,138"], glow: "251,191,36", orbs: ["255,255,255", "254,240,138", "251,146,60", "244,63,94"] },
+      { name: "Băng Lam", pine: ["12,74,110", "3,105,161", "14,165,233", "125,211,252", "224,242,254"], glow: "125,211,252", orbs: ["255,255,255", "167,139,250", "56,189,248", "244,114,182"] }
+    ];
+
+    let themeIdx = 0;
+    let progress = 0;
+    let autoPlay = true;
+    let customImg = null;
+    let rotY = 0;
+
+    // --- PHẦN NHẠC (chạm đâu cũng thử bật + báo lỗi nếu thiếu file) ---
+    const bgMusic = new Audio("noel.mp3");
+    bgMusic.loop = true;
+    bgMusic.volume = 0.5;
+    bgMusic.load();
+    let musicOn = false;
+    let triedAuto = false;
+    const btnMusic = document.getElementById("btnMusic");
+
+    async function startMusic(showErr) {
+      if (musicOn) return;
+      try {
+        await bgMusic.play();
+        musicOn = true;
+        btnMusic.classList.add("active");
+        ["pointerdown", "click", "touchstart", "keydown"].forEach(ev =>
+          document.removeEventListener(ev, onFirstTouch)
+        );
+      } catch (err) {
+        if (showErr) {
+          alert("Không phát được noel.mp3 — kiểm tra lại file đã đổi tên thành noel và nằm chung thư mục với index chưa.");
+        }
+      }
+    }
+
+    function onFirstTouch(e) {
+      if (e.target && e.target.closest("#btnMusic, #audioInput, #fileInput")) return;
+      if (triedAuto) return;
+      triedAuto = true;
+      startMusic(false);
+      setTimeout(() => { if (!musicOn) triedAuto = false; }, 800);
+    }
+
+    window.addEventListener("load", () => startMusic(false));
+    ["pointerdown", "click", "touchstart", "keydown"].forEach(ev =>
+      document.addEventListener(ev, onFirstTouch, { passive: true })
+    );
+
+    btnMusic.onclick = function (e) {
+      e.stopPropagation();
+      if (!musicOn) {
+        startMusic(true);
+      } else {
+        bgMusic.pause();
+        musicOn = false;
+        btnMusic.classList.remove("active");
+      }
+    };
+
+    document.getElementById("audioInput").addEventListener("change", async function (e) {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      bgMusic.src = URL.createObjectURL(f);
+      try {
+        await bgMusic.play();
+        musicOn = true;
+        btnMusic.classList.add("active");
+      } catch (err) {
+        alert("Không phát được file này, thử chọn file .mp3 nhé!");
+      }
+    });
+    // --- HẾT PHẦN NHẠC ---
+
+    const snow = Array.from({ length: 110 }, () => {
+      const z = 0.3 + Math.random() * 0.7;
+      return { x: Math.random(), y: Math.random(), z, r: z * 2.1, s: z * 0.0014, drift: (Math.random() - 0.5) * 0.0005 };
+    });
+
+    const particles = Array.from({ length: 1100 }, (_, i) => {
+      const t = i / 1100;
+      return {
+        t,
+        angle: t * Math.PI * 36 + (Math.random() - 0.5) * 0.9,
+        radiusFactor: (1 - t) * (0.45 + Math.random() * 0.62),
+        size: 1.5 + Math.random() * 2.1,
+        cIdx: i % 5,
+        alpha: 0.45 + Math.random() * 0.55,
+        twinkle: Math.random() * Math.PI * 2
+      };
+    });
+
+    const garland = Array.from({ length: 190 }, (_, i) => {
+      const t = i / 190;
+      return { t, angle: t * Math.PI * 14, rFactor: (1 - t) * 1.03 };
+    });
+
+    const ornaments = Array.from({ length: 38 }, (_, i) => {
+      const t = 0.08 + (i / 38) * 0.84;
+      return { t, angle: i * 2.39996, rFactor: (1 - t) * 1.01, r: 4 + (i % 3) * 2.2, cIdx: i % 4, phase: Math.random() * Math.PI * 2 };
+    });
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.max(1, Math.floor(window.innerWidth * dpr));
+      canvas.height = Math.max(1, Math.floor(window.innerHeight * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    function updateText() {
+      statusEl.textContent = themes[themeIdx].name + " · " + Math.round(progress * 100) + "%";
+      slider.value = (progress * 100).toFixed(1);
+    }
+
+    document.getElementById("btnPlay").onclick = function () {
+      autoPlay = !autoPlay;
+      this.classList.toggle("active", autoPlay);
+    };
+    document.getElementById("btnReplay").onclick = function () {
+      progress = 0;
+      autoPlay = true;
+      document.getElementById("btnPlay").classList.add("active");
+      updateText();
+    };
+    document.getElementById("btnColor").onclick = function () {
+      themeIdx = (themeIdx + 1) % themes.length;
+      updateText();
+    };
+    document.getElementById("prev").onclick = function () { progress = Math.max(0, progress - 0.1); updateText(); };
+    document.getElementById("next").onclick = function () { progress = Math.min(1, progress + 0.1); updateText(); };
+    slider.addEventListener("input", function () { progress = Number(slider.value) / 100; updateText(); });
+
+    const modal = document.getElementById("modal");
+    const openModal = () => modal.classList.add("open");
+    document.getElementById("btnLetter").onclick = openModal;
+    document.getElementById("btnLetterCenter").onclick = openModal;
+    document.getElementById("closeModal").onclick = () => modal.classList.remove("open");
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) modal.classList.remove("open");
+    });
+
+    document.getElementById("fileInput").addEventListener("change", (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      const img = new Image();
+      img.onload = () => { customImg = img; };
+      img.src = URL.createObjectURL(f);
+    });
+
+    function drawStar(cx, cy, rOuter, rInner) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.fillStyle = "#fffbeb";
+      ctx.shadowColor = "#fde047";
+      ctx.shadowBlur = 28;
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const r = i % 2 === 0 ? rOuter : rInner;
+        const a = -Math.PI / 2 + (i * Math.PI) / 5;
+        if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+        else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawHouse(x, y, bw, bh, time) {
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(x + bw * 0.72, y - bh - 24, bw * 0.14, 22);
+      for (let k = 0; k < 3; k++) {
+        const drift = (time * 0.015 + k * 28) % 84;
+        const alpha = (1 - drift / 84) * 0.25;
+        ctx.fillStyle = `rgba(226,232,240,${alpha.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(x + bw * 0.79 + Math.sin(drift * 0.08 + k) * 6, y - bh - 28 - drift * 0.45, 4 + drift * 0.08, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = "#172033";
+      ctx.fillRect(x, y - bh, bw, bh);
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath();
+      ctx.moveTo(x - 10, y - bh + 2);
+      ctx.lineTo(x + bw / 2, y - bh - bh * 0.58);
+      ctx.lineTo(x + bw + 10, y - bh + 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "rgba(241,245,249,0.88)";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(x - 10, y - bh + 2);
+      ctx.lineTo(x + bw / 2, y - bh - bh * 0.58);
+      ctx.lineTo(x + bw + 10, y - bh + 2);
+      ctx.stroke();
+
+      const winW = bw * 0.22, winH = bh * 0.34, winY = y - bh * 0.62;
+      for (const wx of [x + bw * 0.2, x + bw * 0.58]) {
+        const winGlow = ctx.createRadialGradient(wx + winW / 2, winY + winH / 2, 2, wx + winW / 2, winY + winH / 2, winW * 1.4);
+        winGlow.addColorStop(0, "rgba(253,224,71,0.45)");
+        winGlow.addColorStop(1, "rgba(253,224,71,0)");
+        ctx.fillStyle = winGlow;
+        ctx.beginPath(); ctx.arc(wx + winW / 2, winY + winH / 2, winW * 1.4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#fde68a";
+        ctx.fillRect(wx, winY, winW, winH);
+      }
+    }
+
+    function drawSnowman(x, y, s) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(s, s);
+      ctx.strokeStyle = "#78350f";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(-16, -34); ctx.lineTo(-34, -46);
+      ctx.moveTo(16, -34); ctx.lineTo(32, -48);
+      ctx.stroke();
+
+      ctx.fillStyle = "#f1f5f9";
+      ctx.beginPath(); ctx.arc(0, -16, 20, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, -40, 14, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, -59, 10, 0, Math.PI * 2); ctx.fill();
+
+      ctx.fillStyle = "#e11d48";
+      ctx.fillRect(-12, -51, 24, 5);
+      ctx.fillStyle = "#f97316";
+      ctx.beginPath(); ctx.moveTo(0, -59); ctx.lineTo(10, -57); ctx.lineTo(0, -55); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(-13, -69, 26, 3.5);
+      ctx.fillRect(-8, -83, 16, 14);
+      ctx.restore();
+    }
+
+    function draw(time) {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      ctx.clearRect(0, 0, w, h);
+
+      if (autoPlay && progress < 1) {
+        progress = Math.min(1, progress + 0.004);
+        updateText();
+      }
+      rotY += 0.009;
+
+      const theme = themes[themeIdx];
+      const cx = w / 2;
+      const baseY = h * 0.80;
+      const treeH = Math.min(h * 0.58, 460);
+      const maxR = Math.min(w * 0.34, treeH * 0.44);
+
+      for (const p of snow) {
+        p.y += p.s; p.x += p.drift;
+        if (p.y > 1) { p.y = 0; p.x = Math.random(); }
+        if (p.x < 0) p.x = 1; if (p.x > 1) p.x = 0;
+        ctx.fillStyle = `rgba(255,255,255,${(0.3 + p.z * 0.5).toFixed(3)})`;
+        ctx.beginPath(); ctx.arc(p.x * w, p.y * h, p.r, 0, Math.PI * 2); ctx.fill();
+      }
+
+      ctx.fillStyle = "#1e293b";
+      ctx.beginPath();
+      ctx.moveTo(0, h); ctx.lineTo(0, baseY - 2);
+      ctx.quadraticCurveTo(w * 0.25, baseY - 28, w * 0.5, baseY + 6);
+      ctx.quadraticCurveTo(w * 0.78, baseY - 26, w, baseY - 4);
+      ctx.lineTo(w, h); ctx.closePath(); ctx.fill();
+
+      drawHouse(w * 0.08, baseY + 2, 72, 46, time);
+      drawHouse(w * 0.21, baseY + 8, 54, 36, time + 500);
+      drawHouse(w * 0.73, baseY + 6, 58, 38, time + 900);
+      drawHouse(w * 0.84, baseY + 2, 78, 50, time + 200);
+      drawSnowman(w * 0.5 + Math.min(w * 0.22, 175), baseY + 16, 0.95);
+
+      for (const p of particles) {
+        if (p.t > progress) continue;
+        const a = p.angle + rotY;
+        const z = Math.sin(a);
+        const depth = (z + 1) * 0.5;
+        const x = cx + Math.cos(a) * p.radiusFactor * maxR;
+        const y = baseY - p.t * treeH + z * 8 * (1 - p.t);
+        const tw = 0.78 + 0.22 * Math.sin(time * 0.004 + p.twinkle);
+        ctx.fillStyle = `rgba(${theme.pine[p.cIdx]},${((0.22 + depth * 0.78) * p.alpha * tw).toFixed(3)})`;
+        ctx.beginPath(); ctx.arc(x, y, p.size * (0.7 + depth * 0.6), 0, Math.PI * 2); ctx.fill();
+      }
+
+      for (const g of garland) {
+        if (g.t > progress) continue;
+        const a = g.angle + rotY * 1.15;
+        const z = Math.sin(a);
+        const depth = (z + 1) * 0.5;
+        const x = cx + Math.cos(a) * g.rFactor * maxR;
+        const y = baseY - g.t * treeH + z * 10 * (1 - g.t);
+        ctx.fillStyle = `rgba(${theme.glow},${(0.25 + depth * 0.75).toFixed(3)})`;
+        ctx.beginPath(); ctx.arc(x, y, 1.4 + depth * 1.4, 0, Math.PI * 2); ctx.fill();
+      }
+
+      for (const o of ornaments) {
+        if (o.t > progress) continue;
+        const a = o.angle + rotY;
+        const z = Math.sin(a);
+        const depth = (z + 1) * 0.5;
+        const x = cx + Math.cos(a) * o.rFactor * maxR;
+        const y = baseY - o.t * treeH + z * 10 * (1 - o.t);
+        const pulse = 0.8 + 0.2 * Math.sin(time * 0.004 + o.phase);
+        const rgb = theme.orbs[o.cIdx];
+        const rad = ctx.createRadialGradient(x, y, 0.5, x, y, o.r * 2.7 * pulse);
+        rad.addColorStop(0, `rgba(${rgb},0.95)`);
+        rad.addColorStop(0.45, `rgba(${rgb},0.35)`);
+        rad.addColorStop(1, `rgba(${rgb},0)`);
+        ctx.fillStyle = rad;
+        ctx.beginPath(); ctx.arc(x, y, o.r * 2.7 * pulse, 0, Math.PI * 2); ctx.fill();
+      }
+
+      if (customImg && progress > 0.45) {
+        const size = 82;
+        ctx.save();
+        ctx.beginPath(); ctx.arc(cx, baseY - treeH * 0.45, size / 2, 0, Math.PI * 2); ctx.clip();
+        ctx.drawImage(customImg, cx - size / 2, baseY - treeH * 0.45 - size / 2, size, size);
+        ctx.restore();
+      }
+
+      if (progress > 0.88) {
+        const scale = Math.min(1, (progress - 0.88) / 0.12);
+        drawStar(cx, baseY - treeH - 12, 22 * scale, 9 * scale);
+      }
+
+      requestAnimationFrame(draw);
+    }
+    requestAnimationFrame(draw);
+  </script>
+</body>
+</html>
